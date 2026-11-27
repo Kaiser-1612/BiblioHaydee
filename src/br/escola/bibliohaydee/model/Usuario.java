@@ -56,4 +56,12 @@ public class Usuario {
         this.limiteEmprestimo = limiteEmprestimo;
         return true;
     }
+    public boolean podeEmprestar() {
+        return emprestimosAtivos < limiteEmprestimo;
+    }
+
+    public void registrarEmprestimo() {
+        emprestimosAtivos++;
+    }
+
 }

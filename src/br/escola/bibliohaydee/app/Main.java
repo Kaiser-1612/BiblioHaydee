@@ -2,6 +2,9 @@ package br.escola.bibliohaydee.app;
 
 import br.escola.bibliohaydee.model.Autor;
 import br.escola.bibliohaydee.model.Livro;
+import br.escola.bibliohaydee.model.Usuario;
+import br.escola.bibliohaydee.model.Emprestimo;
+
 
 import java.util.Scanner;
 import java.util.List;
@@ -12,16 +15,22 @@ public class Main {
         var scanner = new Scanner(System.in);
         List<Livro> listaLivros = new ArrayList<>();
         List<Autor> listaAutores = new ArrayList<>();
+        List<Usuario> listaUsuarios = new ArrayList<>();
+        List<Emprestimo> listaEmprestimos = new ArrayList<>();
+
         int opcao = 0;
 
-        while (opcao != 4) {
-            System.out.println("**** MENU DE CADASTRO");
+        while (opcao != 8) {
+            System.out.println("**** MENU DE CADASTRO ****");
             System.out.println("1. Cadastrar autores");
-            System.out.println("2. Casdastrar livros");
+            System.out.println("2. Cadastrar livros");
             System.out.println("3. Listar todos os livros");
             System.out.println("4. Pesquisar livro por titulo");
-            System.out.println("5. Sair");
-            System.out.println("Escolha uma opcao: ");
+            System.out.println("5. Cadastrar usuario");
+            System.out.println("6. Registrar emprestimo");
+            System.out.println("7. Verificar disponibilidade");
+            System.out.println("8. Sair");
+            System.out.print("Escolha uma opcao: ");
 
             opcao = scanner.nextInt();
             scanner.nextLine();
@@ -96,13 +105,55 @@ public class Main {
                      pesquisarPorTitulo(listaLivros);
 
                     break;
+
                 case 5:
-                    System.out.println("Saindo do sistema...");
+                    System.out.print("Digite o nome do usuario: ");
+                    String nomeUsuario = scanner.nextLine();
+
+                    System.out.print("Digite a matricula do usuario: ");
+                    String matriculaUsuario = scanner.nextLine();
+
+                    System.out.print("Digite o tipo (ALUNO ou PROFESSOR): ");
+                    String tipoUsuario = scanner.nextLine().trim().toUpperCase();
+
+                    try {
+                        Usuario novoUsuario = new Usuario(nomeUsuario, matriculaUsuario, tipoUsuario);
+                        listaUsuarios.add(novoUsuario);
+                        System.out.println("Usuario cadastrado com sucesso!");
+                    } catch (IllegalArgumentException e) {
+                        System.out.println("Erro ao cadastrar: " + e.getMessage());
+                    }
                     break;
 
-                default:
-                    System.out.println("Opção inválida! Tente novamente.");
+                case 6:
+                    registrarEmprestimo(scanner, listaLivros, listaUsuarios, listaEmprestimos);
                     break;
+
+                case 7:
+                    verificarDisponibilidade(scanner, listaLivros);
+                    break;
+
+                case 8:
+                    System.out.print("Digite a matricula do usuario: ");
+                    String mat = scanner.nextLine().trim();
+                    Usuario userAlvo = null;
+                    for (Usuario u : listaUsuarios) {
+                        if (u.getMatricula().equalsIgnoreCase(mat)) {
+                            userAlvo = u;
+                            break;
+                        }
+                    }
+                    if (userAlvo == null) {
+                        System.out.println("Usuario nao encontrado.");
+                    } else {
+                        System.out.print("Digite o novo limite de emprestimos: ");
+                        int novoLimite = scanner.nextInt();
+                        scanner.nextLine();
+                        userAlvo.setLimiteEmprestimo(novoLimite);
+                        System.out.println("Limite atualizado com sucesso!");
+                    }
+                    break;
+
 
             }
         }
@@ -140,4 +191,86 @@ public class Main {
         }
         System.out.println();
     }
+    private static void registrarEmprestimo(
+            Scanner scanner,
+            List<Livro> listaLivros,
+            List<Usuario> listaUsuarios,
+            List<Emprestimo> listaEmprestimos) {
+
+        System.out.print("Digite o ISBN do livro: ");
+        long isbnBuscado = scanner.nextLong();
+        scanner.nextLine(); // limpar buffer
+
+        Livro livroEncontrado = null;
+        for (Livro livro : listaLivros) {
+            if (livro.getIsbn() == isbnBuscado) {
+                livroEncontrado = livro;
+                break;
+            }
+        }
+
+        if (livroEncontrado == null) {
+            System.out.println("Livro nao encontrado com o ISBN informado.");
+            return;
+        }
+
+        System.out.print("Digite a matricula do usuario: ");
+        String matriculaBuscada = scanner.nextLine().trim();
+
+        Usuario usuarioEncontrado = null;
+        for (Usuario usuario : listaUsuarios) {
+            if (usuario.getMatricula().equalsIgnoreCase(matriculaBuscada)) {
+                usuarioEncontrado = usuario;
+                break;
+            }
+        }
+
+        if (usuarioEncontrado == null) {
+            System.out.println("Usuario nao encontrado com a matricula informada.");
+            return;
+        }
+
+        if (!usuarioEncontrado.podeEmprestar()) {
+            System.out.println("Emprestimo recusado: o usuario atingiu o limite de emprestimos ativos.");
+            return;
+        }
+
+        if (!livroEncontrado.emprestar()) {
+            System.out.println("Emprestimo recusado: este livro ja esta emprestado/indisponivel.");
+            return;
+        }
+
+        usuarioEncontrado.registrarEmprestimo();
+        Emprestimo novoEmprestimo = new Emprestimo(livroEncontrado, usuarioEncontrado);
+        listaEmprestimos.add(novoEmprestimo);
+
+        System.out.println("Emprestimo registrado com sucesso!");
+        System.out.println(novoEmprestimo);
+    }
+    private static void verificarDisponibilidade(Scanner scanner, List<Livro> listaLivros) {
+        System.out.print("Digite o ISBN do livro: ");
+        long isbnBuscado = scanner.nextLong();
+        scanner.nextLine(); // limpar buffer
+
+        Livro livroEncontrado = null;
+        for (Livro livro : listaLivros) {
+            if (livro.getIsbn() == isbnBuscado) {
+                livroEncontrado = livro;
+                break;
+            }
+        }
+
+        if (livroEncontrado == null) {
+            System.out.println("Erro: nenhum livro encontrado com o ISBN informado.");
+            return;
+        }
+
+        if (livroEncontrado.estaDisponivel()) {
+            System.out.println("O livro \"" + livroEncontrado.getTitulo() + "\" esta DISPONIVEL.");
+        } else {
+            System.out.println("O livro \"" + livroEncontrado.getTitulo() + "\" esta EMPRESTADO.");
+        }
+    }
+
+
 }
